@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Feed | SocialSphere</title>
+  <link rel="stylesheet" href="/css/dashboard.css">
+  <script src="/js/api.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="navwrap">
+      <a class="brand" href="/"><span class="brandmark">🌐</span><span>SocialSphere</span></a>
+      <div class="navlinks">
+        <a class="active" href="/feed">🏠 <span>Feed</span></a>
+        <a href="/search">🔎 <span>Search</span></a>
+        <a href="/create-post">➕ <span>Create</span></a>
+        <a href="/bookmarks">🔖 <span>Saved</span></a>
+        <a href="/profile">👤 <span>Profile</span></a>
+        <button onclick="logout()">↪ <span>Logout</span></button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="shell layout">
+    <section>
+      <div class="glass hero-card">
+        <span class="eyebrow">⚡ Your community is live</span>
+        <h1>Share moments. <span class="gradient-text">Start conversations.</span></h1>
+        <p class="muted">Discover posts from the SocialSphere community and people you follow.</p>
+      </div>
+
+      <a class="glass card composer" href="/create-post">
+        <img class="avatar" id="composerAvatar" alt="Profile">
+        <div class="fake-input">What is happening today?</div>
+        <span class="btn">Create Post</span>
+      </a>
+
+      <div id="posts"><div class="glass empty"><div class="icon">✨</div>Loading your feed...</div></div>
+    </section>
+
+    <aside class="side">
+      <section class="glass userbox" id="userCard">
+        <img class="avatar" id="sideAvatar" alt="Profile">
+        <h3 id="sideName">SocialSphere User</h3>
+        <p class="muted" id="sideUsername">@username</p>
+        <div class="stats">
+          <div class="stat"><b id="postCount">0</b><span>Posts</span></div>
+          <div class="stat"><b id="followerCount">0</b><span>Followers</span></div>
+          <div class="stat"><b id="followingCount">0</b><span>Following</span></div>
+        </div>
+        <a class="btn wide" style="margin-top:18px" href="/profile">View Profile</a>
+      </section>
+      <section class="glass card" style="margin-top:20px">
+        <h3 style="margin-top:0">Quick actions</h3>
+        <p class="muted">Build your network and keep your profile fresh.</p>
+        <a class="btn secondary wide" href="/search">Find people</a>
+        <a class="btn secondary wide" style="margin-top:10px" href="/edit-profile">Edit profile</a>
+      </section>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    if (!token()) backendPage('/login');
+    const postsElement = document.getElementById('posts');
+    const toast = document.getElementById('toast');
+
+    function notify(message) {
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 2500);
+    }
+
+    function avatarUrl(user) {
+      return fileUrl(user.profile_image, user.full_name || user.username);
+    }
+
+    function card(post) {
+      return `<article class="glass post">
+        <div class="posthead">
+          <img class="avatar" src="${fileUrl(post.profile_image, post.username)}" alt="${escapeHtml(post.username)}">
+          <div class="postmeta"><strong>${escapeHtml(post.username)}</strong><small>${new Date(post.created_at).toLocaleString()}</small></div>
+        </div>
+        <div class="postbody"><p>${escapeHtml(post.caption || '')}</p></div>
+        ${post.image ? `<img class="postimage" src="${fileUrl(post.image)}" alt="Post image">` : ''}
+        <div class="postactions">
+          <button class="action" onclick="toggleLike(${post.id}, this)">${post.liked_by_me ? '❤️' : '🤍'} <span>${post.likes_count}</span></button>
+          <button class="action" onclick="commentOn(${post.id})">💬 <span>${post.comments_count}</span></button>
+          <button class="action" onclick="toggleSave(${post.id}, this)">${post.bookmarked_by_me ? '🔖 Saved' : '🏷 Save'}</button>
+        </div>
+      </article>`;
+    }
+
+    async function loadMe() {
+      const me = await api('/api/auth/me');
+      document.getElementById('composerAvatar').src = avatarUrl(me);
+      document.getElementById('sideAvatar').src = avatarUrl(me);
+      document.getElementById('sideName').textContent = me.full_name || me.username;
+      document.getElementById('sideUsername').textContent = '@' + me.username;
+      const profile = await api(`/api/users/${me.id}`);
+      document.getElementById('postCount').textContent = profile.posts_count;
+      document.getElementById('followerCount').textContent = profile.followers_count;
+      document.getElementById('followingCount').textContent = profile.following_count;
+    }
+
+    async function loadPosts() {
+      try {
+        const posts = await api('/api/posts');
+        postsElement.innerHTML = posts.length
+          ? posts.map(card).join('')
+          : '<div class="glass empty"><div class="icon">📭</div><h2>No posts yet</h2><p>Create the first post in your community.</p><a class="btn" href="/create-post">Create Post</a></div>';
+      } catch (error) {
+        postsElement.innerHTML = `<div class="glass empty">${escapeHtml(error.message)}</div>`;
+      }
+    }
+
+    async function toggleLike(id, button) {
+      try {
+        const result = await api(`/api/posts/${id}/like`, {method:'POST'});
+        button.innerHTML = `${result.liked ? '❤️' : '🤍'} <span>${result.likes_count}</span>`;
+      } catch (error) { notify(error.message); }
+    }
+
+    async function toggleSave(id, button) {
+      try {
+        const result = await api(`/api/posts/${id}/bookmark`, {method:'POST'});
+        button.textContent = result.bookmarked ? '🔖 Saved' : '🏷 Save';
+        notify(result.bookmarked ? 'Post saved' : 'Post removed from saved');
+      } catch (error) { notify(error.message); }
+    }
+
+    async function commentOn(id) {
+      const text = prompt('Write your comment');
+      if (!text || !text.trim()) return;
+      try {
+        await api(`/api/posts/${id}/comments`, {method:'POST', body:JSON.stringify({text:text.trim()})});
+        notify('Comment added');
+        loadPosts();
+      } catch (error) { notify(error.message); }
+    }
+
+    Promise.all([loadMe(), loadPosts()]).catch(error => notify(error.message));
+  </script>
+</body>
+</html>

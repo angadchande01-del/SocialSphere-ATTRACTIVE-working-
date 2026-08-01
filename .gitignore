@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+social_media.db
+uploads/posts/*
+!uploads/posts/.gitkeep
+uploads/profiles/*
+!uploads/profiles/.gitkeep
+.env

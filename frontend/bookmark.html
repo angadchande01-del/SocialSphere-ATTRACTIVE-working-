@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Saved Posts | SocialSphere</title><link rel="stylesheet" href="/css/dashboard.css"><script src="/js/api.js"></script></head>
+<body>
+<header class="topbar"><nav class="navwrap"><a class="brand" href="/"><span class="brandmark">🌐</span><span>SocialSphere</span></a><div class="navlinks"><a href="/feed">🏠 <span>Feed</span></a><a href="/search">🔎 <span>Search</span></a><a href="/create-post">➕ <span>Create</span></a><a class="active" href="/bookmarks">🔖 <span>Saved</span></a><a href="/profile">👤 <span>Profile</span></a><button onclick="logout()">↪ <span>Logout</span></button></div></nav></header>
+<main class="shell"><div class="section-title"><div><span class="eyebrow">🔖 Your private collection</span><h1 style="margin-top:14px">Saved <span class="gradient-text">Posts</span></h1></div><a class="btn secondary" href="/feed">Explore Feed</a></div><section id="saved" style="max-width:780px"></section></main><div class="toast" id="toast"></div>
+<script>
+if(!token())backendPage('/login');const saved=document.getElementById('saved');const toast=document.getElementById('toast');function notify(m){toast.textContent=m;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2500)}
+function card(p){return `<article class="glass post" id="post-${p.id}"><div class="posthead"><img class="avatar" src="${fileUrl(p.profile_image,p.username)}"><div class="postmeta"><strong>${escapeHtml(p.username)}</strong><small>${new Date(p.created_at).toLocaleString()}</small></div></div><div class="postbody"><p>${escapeHtml(p.caption||'')}</p></div>${p.image?`<img class="postimage" src="${fileUrl(p.image)}">`:''}<div class="postactions"><button class="action" onclick="removeSave(${p.id})">🔖 Remove from saved</button></div></article>`}
+async function load(){try{const posts=await api('/api/posts/bookmarks');saved.innerHTML=posts.length?posts.map(card).join(''):'<div class="glass empty"><div class="icon">🔖</div><h2>No saved posts</h2><p>Save posts from your feed and they will appear here.</p><a class="btn" href="/feed">Explore Feed</a></div>'}catch(error){saved.innerHTML=`<div class="glass empty">${escapeHtml(error.message)}</div>`}}
+async function removeSave(id){try{await api(`/api/posts/${id}/bookmark`,{method:'POST'});document.getElementById(`post-${id}`)?.remove();notify('Removed from saved posts');if(!saved.children.length)load()}catch(error){notify(error.message)}}load();
+</script></body></html>

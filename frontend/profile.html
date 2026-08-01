@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Profile | SocialSphere</title><link rel="stylesheet" href="/css/dashboard.css"><script src="/js/api.js"></script>
+</head>
+<body>
+<header class="topbar"><nav class="navwrap"><a class="brand" href="/"><span class="brandmark">🌐</span><span>SocialSphere</span></a><div class="navlinks"><a href="/feed">🏠 <span>Feed</span></a><a href="/search">🔎 <span>Search</span></a><a href="/create-post">➕ <span>Create</span></a><a href="/bookmarks">🔖 <span>Saved</span></a><a class="active" href="/profile">👤 <span>Profile</span></a><button onclick="logout()">↪ <span>Logout</span></button></div></nav></header>
+<main class="shell">
+  <section class="glass">
+    <div class="profile-cover"></div>
+    <div class="profile-main">
+      <div class="profile-row">
+        <img id="avatar" class="avatar" alt="Profile">
+        <div class="profile-info"><h1 id="name">Loading...</h1><p id="username">@username</p></div>
+        <div class="profile-actions"><a class="btn" href="/edit-profile">✏️ Edit Profile</a></div>
+      </div>
+      <p class="bio" id="bio">Tell your community about yourself.</p>
+      <p class="muted" id="details"></p>
+      <div class="stats" style="max-width:520px">
+        <div class="stat"><b id="postsCount">0</b><span>Posts</span></div>
+        <div class="stat"><b id="followersCount">0</b><span>Followers</span></div>
+        <div class="stat"><b id="followingCount">0</b><span>Following</span></div>
+      </div>
+    </div>
+  </section>
+  <section style="margin-top:28px"><div class="section-title"><h2>Recent Posts</h2><a class="btn secondary" href="/create-post">New Post</a></div><div class="post-grid" id="postGrid"></div></section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+if(!token())backendPage('/login');
+const grid=document.getElementById('postGrid');const toast=document.getElementById('toast');
+const ui={avatar:document.getElementById('avatar'),name:document.getElementById('name'),username:document.getElementById('username'),bio:document.getElementById('bio'),details:document.getElementById('details'),posts:document.getElementById('postsCount'),followers:document.getElementById('followersCount'),following:document.getElementById('followingCount')};
+function notify(m){toast.textContent=m;toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),2500)}
+async function load(){try{const me=await api('/api/auth/me');const profile=await api(`/api/users/${me.id}`);const posts=await api(`/api/posts/user/${me.id}`);ui.avatar.src=fileUrl(me.profile_image,me.full_name||me.username);ui.name.textContent=me.full_name||me.username;ui.username.textContent='@'+me.username;ui.bio.textContent=me.bio||'Tell your community about yourself.';ui.details.textContent=[me.location?`📍 ${me.location}`:'',me.website?`🔗 ${me.website}`:''].filter(Boolean).join('   ');ui.posts.textContent=profile.posts_count;ui.followers.textContent=profile.followers_count;ui.following.textContent=profile.following_count;grid.innerHTML=posts.length?posts.map(p=>`<article class="post-tile">${p.image?`<img src="${fileUrl(p.image)}" alt="Post">`:`<div class="caption-tile">${escapeHtml(p.caption||'Post')}</div>`}</article>`).join(''):'<div class="glass empty" style="grid-column:1/-1"><div class="icon">📷</div><h3>No posts yet</h3><a class="btn" href="/create-post">Create your first post</a></div>'}catch(error){notify(error.message)}}load();
+</script></body></html>
